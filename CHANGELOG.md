@@ -1,4 +1,4 @@
-## Unreleased
+## 2.4.0 (fork)
 * draw VS Code's highlights on pretty symbols too: VS Code draws them over the hidden text, where they were invisible. The symbols get the same colors, borders and height, so themes apply. Covered are
   * occurrence highlights (`editor.occurrencesHighlight`) and selection highlights (`editor.selectionHighlight`)
   * the selection itself, on a symbol at the edge of a selection (e.g. a double-clicked symbol)
