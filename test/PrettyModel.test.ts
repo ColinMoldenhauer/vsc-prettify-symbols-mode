@@ -265,4 +265,44 @@ suite("PrettyModel", () => {
     });
   });
 
+  test("renderHighlights marks the symbols that overlap a highlight", () => {
+    const doc = new MockDocumentModel(["fun fun_x gun fun"]);
+    const m = new pm.PrettyModel(doc, langFun, {hideTextMethod: "hack-letterSpacing"});
+    const write = {background: 'var(--write)', border: {width: 2, style: 'dotted', color: 'var(--write-border)'}};
+    const text = {background: 'var(--text)'};
+    const result = m.renderHighlights([
+      // `fun_x` contains a symbol; `_x` and `gun` only touch or miss one
+      {ranges: [range(0,4,0,9), range(0,7,0,9), range(0,10,0,13)], style: write},
+      // the second symbol gets both highlights
+      {ranges: [range(0,0,0,3), range(0,4,0,7), range(0,14,0,17)], style: text},
+    ]);
+    assert.equal(result.length, 2);
+    assert.deepStrictEqual(result[0].ranges.getRanges(), [range(0,0,0,3), range(0,14,0,17)]);
+    assert.deepStrictEqual(result[1].ranges.getRanges(), [range(0,4,0,7)]);
+    assert.deepStrictEqual(result[0].decoration, {before: {height: 'auto; background-image: linear-gradient(var(--text), var(--text))'}});
+    assert.deepStrictEqual(result[1].decoration, {before: {height: 'auto; background-image: linear-gradient(var(--write), var(--write)), linear-gradient(var(--text), var(--text)); outline: 2px dotted var(--write-border); outline-offset: -2px'}});
+  });
+
+  test("renderHighlights stacks highlights on the selection at the selection's edge", () => {
+    const doc = new MockDocumentModel(["fun fun fun fun"]);
+    const m = new pm.PrettyModel(doc, langFun, {hideTextMethod: "hack-letterSpacing"});
+    const result = m.renderHighlights(
+      [{ranges: [range(0,0,0,3), range(0,4,0,7)], style: {background: 'red'}}],
+      // the first selection starts at a symbol; the second contains one but starts before it and ends inside another
+      {ranges: [range(0,0,0,3), range(0,7,0,13)], style: {background: 'blue'}});
+    const byRanges = result.map(r => [r.ranges.getRanges(), r.decoration.before.height]);
+    assert.deepStrictEqual(byRanges, [
+      [[range(0,0,0,3)], 'auto; background-image: linear-gradient(red, red), linear-gradient(blue, blue)'],
+      [[range(0,4,0,7)], 'auto; background-image: linear-gradient(red, red)'],
+    ]);
+  });
+
+  test("renderHighlights selects symbols at the selection's end when the pretty text comes after", () => {
+    const doc = new MockDocumentModel(["fun fun"]);
+    const m = new pm.PrettyModel(doc, langFun, {hideTextMethod: "hack-letterSpacing", insertionPosition: 'after'});
+    const result = m.renderHighlights([], {ranges: [range(0,0,0,7)], style: {background: 'blue'}});
+    assert.deepStrictEqual(result.map(r => r.ranges.getRanges()), [[range(0,4,0,7)]]);
+    assert.deepStrictEqual(result[0].decoration, {after: {height: 'auto; background-image: linear-gradient(blue, blue)'}});
+  });
+
 });

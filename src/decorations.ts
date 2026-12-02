@@ -118,6 +118,34 @@ function makeBoxedSymbolDecoration(position: InsertionPosition) : vscode.Decorat
   return position === 'before' ? {before: box} : {after: box};
 }
 
+/** How VS Code draws an occurrence highlight, as CSS values (usually theme color variables) */
+export interface HighlightStyle {
+  /** a CSS color; give theme color variables a fallback (`var(--x, transparent)`), else an undefined one voids all layers */
+  background: string,
+  /** drawn inside the highlighted box, like VS Code's `border` with `box-sizing: border-box` */
+  border?: {width: number, style: string, color: string},
+}
+
+/**
+ * Styles a pretty symbol like VS Code's highlights; attached to the same side as the pretty text.
+ * `layers` are stacked like VS Code stacks its highlights, the first on top (e.g. a find match over the selection).
+ * The CSS is injected through `height` (the hide hacks do the same through `textDecoration`), which leaves
+ * a background color of the substitution's style untouched, below the layers:
+ * * each layer is a one-color gradient, so that semi-transparent colors blend like VS Code's stacked layers.
+ * * VS Code adds `display: inline-block` for a `height`, which makes the background as tall as the line (it
+ *   inherits the line height), like VS Code's highlight layer; a plain inline box is only as tall as the font.
+ * * an outline with a negative offset draws the first layer's border inside the box without changing the
+ *   symbol's width. VS Code's border colors are only defined by high contrast themes; elsewhere the variable
+ *   is undefined and the browser drops the outline.
+ */
+export function makeHighlightedSymbolDecoration(position: InsertionPosition, layers: HighlightStyle[]) : vscode.DecorationInstanceRenderOptions {
+  let css = 'auto; background-image: ' + layers.map(l => `linear-gradient(${l.background}, ${l.background})`).join(', ');
+  const border = layers.find(l => l.border !== undefined);
+  if(border)
+    css += `; outline: ${border.border.width}px ${border.border.style} ${border.border.color}; outline-offset: -${border.border.width}px`;
+  return position === 'before' ? {before: {height: css}} : {after: {height: css}};
+}
+
 export function makeDecorations_fontSize_hack(position: InsertionPosition = 'before') {
   return {
     uglyDecoration: vscode.window.createTextEditorDecorationType({

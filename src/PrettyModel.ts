@@ -643,6 +643,52 @@ export class PrettyModel implements vscode.Disposable {
     }
  }
 
+  /**
+   * Styles the pretty symbols like the highlights and selections that VS Code draws over their text.
+   * VS Code draws those over the hidden text, where they are (nearly) invisible, so we draw them on the pretty text.
+   * A symbol gets every highlight that overlaps it, stacked in the given order (the first on top), as VS Code
+   * stacks them. Below them, it gets the selection's style if a selection contains it and its pretty text lies
+   * at the selection's edge; VS Code's selection covers the pretty text of the symbols further inside.
+   * Returns entries with disjoint ranges; empty ones are left out.
+   */
+  public renderHighlights(highlights: {ranges: vscode.Range[], style: decorations.HighlightStyle}[], selection?: {ranges: vscode.Range[], style: decorations.HighlightStyle}) : UpdateDecorationInstanceEntry[] {
+    const selected = new DisjointRangeSet();
+    for(const range of selection ? selection.ranges : []) {
+      for(const symbol of this.findSymbolsIn(range).getRanges()) {
+        const atEdge = this.insertionPosition === 'before' ? symbol.start.isEqual(range.start) : symbol.end.isEqual(range.end);
+        if(atEdge && range.contains(symbol))
+          selected.insert(symbol);
+      }
+    }
+
+    const all = new DisjointRangeSet();
+    selected.getRanges().forEach(symbol => all.insert(symbol));
+    const highlighted = highlights.map(highlight => {
+      const symbols = new DisjointRangeSet();
+      for(const range of highlight.ranges)
+        for(const symbol of this.findSymbolsIn(range).getRanges()) {
+          symbols.insert(symbol); // fails harmlessly for a symbol that spans two ranges of the highlight
+          all.insert(symbol);
+        }
+      return symbols;
+    });
+
+    // group the symbols by their layers; key: indices of the highlights, then 's' if selected
+    const groups = new Map<string, {layers: decorations.HighlightStyle[], ranges: DisjointRangeSet}>();
+    for(const symbol of all.getRanges()) {
+      const indices = highlights.map((h, idx) => idx).filter(idx => highlighted[idx].isOverlapping(symbol));
+      const isSelected = selected.isOverlapping(symbol);
+      const key = indices.join(',') + (isSelected ? 's' : '');
+      if(!groups.has(key)) {
+        const layers = indices.map(idx => highlights[idx].style).concat(isSelected ? [selection.style] : []);
+        groups.set(key, {layers: layers, ranges: new DisjointRangeSet()});
+      }
+      groups.get(key).ranges.insert(symbol);
+    }
+
+    return [...groups.values()].map(g => ({decoration: decorations.makeHighlightedSymbolDecoration(this.insertionPosition, g.layers), ranges: g.ranges}));
+  }
+
   public renderPrettyCursor(selections: readonly vscode.Selection[]) : UpdateDecorationInstanceEntry|null {
     switch(this.prettyCursor) {
       case 'boxed': {

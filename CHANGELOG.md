@@ -1,3 +1,10 @@
+## Unreleased
+* draw VS Code's highlights on pretty symbols too: VS Code draws them over the hidden text, where they were invisible. The symbols get the same colors, borders and height, so themes apply. Covered are
+  * occurrence highlights (`editor.occurrencesHighlight`) and selection highlights (`editor.selectionHighlight`)
+  * the selection itself, on a symbol at the edge of a selection (e.g. a double-clicked symbol)
+  * find matches (Ctrl+F), as far as extensions can tell: they cannot read the find widget, so a selection that a command makes (as the widget does when it moves to a match) is taken for the current match, and its text, matched literally and ignoring case, for the search term. Other commands (e.g. Go to Definition) and extensions that select text (e.g. Vim emulation) get find colors too, and the find colors stay after closing the widget until the selection changes
+* the selection highlight is case-insensitive unless `editor.selectedTextMatchMode` is `"caseSensitive"`, since extensions cannot read the find widget's toggles
+
 ## 2.3.0 (fork)
 * with `adjustCursorMovement`, a mouse click next to a symbol no longer places the cursor inside the hidden text (e.g. before the `0` of `eps_0` when clicking on the left half of the following `+`): the cursor moves to the end of the symbol (or, when dragging, to the edge facing away from the anchor)
 * declare `prettifySymbols.hideTextMethod` as a global setting (it was only declared inside language entries, where it was ignored); a language entry's `hideTextMethod` now overrides it
